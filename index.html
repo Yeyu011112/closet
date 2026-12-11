@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>我的衣柜</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f7f5f2;
+      color: #3a3a3a;
+      padding-bottom: 60px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    header {
+      background: #fff;
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #2c2c2c;
+    }
+    .add-btn {
+      background: #b8926a;
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .add-btn:active {
+      background: #a07d57;
+    }
+    .search-bar {
+      padding: 10px 16px;
+      background: #fff;
+      border-top: 1px solid #eee;
+    }
+    .search-bar input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      background: #fafafa;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      padding: 8px 16px;
+      overflow-x: auto;
+      background: #fff;
+      border-top: 1px solid #eee;
+      -webkit-overflow-scrolling: touch;
+    }
+    .filter-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .filter-chip {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      border-radius: 16px;
+      border: 1px solid #ddd;
+      background: #fff;
+      color: #666;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-chip.active {
+      background: #b8926a;
+      color: #fff;
+      border-color: #b8926a;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .card-img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      background: #f0edea;
+      display: block;
+    }
+    .card-info {
+      padding: 10px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #2c2c2c;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #f5f0eb;
+      color: #8a7357;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #aaa;
+      font-size: 14px;
+    }
+    .empty-state .icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>👗 我的衣柜</h1>
+    <button class="add-btn" onclick="openAddModal()">+ 添加</button>
+  </header>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="搜索标题、描述、标签..." oninput="renderCloset()">
+  </div>
+  <div class="filter-bar" id="filterBar"></div>
+  <div class="grid" id="closetGrid"></div>
+  <div class="empty-state" id="emptyState" style="display:none;">
+    <div class="icon">🪄</div>
+    <div>衣柜还是空的<br>点右上角 + 添加第一件衣服吧</div>
+  </div>
+ <!-- 添加/编辑弹窗 -->
+  <div id="modalOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:100; overflow-y:auto; -webkit-overflow-scrolling:touch;">
+    <div style="background:#fff; margin:20px auto; width:92%; max-width:500px; border-radius:16px; padding:20px;">
+      <h2 id="modalTitle" style="font-size:18px; margin-bottom:16px;">添加衣服</h2>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">图片</label>
+        <input type="file" id="imageInput" accept="image/*" onchange="handleImageSelect(event)" style="display:block; width:100%; font-size:13px;">
+        <div id="imagePreview" style="margin-top:10px; display:none;">
+          <img id="previewImg" style="width:100%; max-height:300px; object-fit:cover; border-radius:10px;">
+          <button onclick="removeImage()" style="margin-top:6px; padding:6px 12px; background:#eee; border:none; border-radius:8px; font-size:12px; color:#666;">移除图片</button>
+        </div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">标题 *</label>
+        <input type="text" id="titleInput" placeholder="例如：米色针织开衫" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">类型</label>
+        <select id="typeInput" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none; background:#fff;">
+          <option value="">选择类型</option>
+          <option>上装</option>
+          <option>下装</option>
+          <option>连衣裙</option>
+          <option>外套</option>
+          <option>鞋子</option>
+          <option>包包</option>
+          <option>配饰</option>
+          <option>其他</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">颜色</label>
+        <input type="text" id="colorInput" placeholder="例如：米白、浅棕" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">季节</label>
+        <select id="seasonInput" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none; background:#fff;">
+          <option value="">选择季节</option>
+          <option>春</option>
+          <option>夏</option>
+          <option>秋</option>
+          <option>冬</option>
+          <option>四季</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">风格</label>
+        <input type="text" id="styleInput" placeholder="例如：通勤、休闲、甜美" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="font-size:13px; color:#666; display:block; margin-bottom:4px;">备注</label>
+        <textarea id="noteInput" rows="3" placeholder="搭配建议、购买信息、穿着感受等" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:10px; font-size:14px; outline:none; resize:vertical;"></textarea>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="closeModal()" style="flex:1; padding:12px; background:#eee; border:none; border-radius:12px; font-size:14px; color:#666; cursor:pointer;">取消</button>
+        <button onclick="saveItem()" style="flex:2; padding:12px; background:#b8926a; border:none; border-radius:12px; font-size:14px; color:#fff; cursor:pointer;">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 详情弹窗 -->
+  <div id="detailOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:100; overflow-y:auto; -webkit-overflow-scrolling:touch;">
+    <div style="background:#fff; margin:20px auto; width:92%; max-width:500px; border-radius:16px; padding:20px;">
+      <img id="detailImg" style="width:100%; max-height:400px; object-fit:cover; border-radius:12px; margin-bottom:16px;">
+      <h2 id="detailTitle" style="font-size:18px; margin-bottom:8px;"></h2>
+      <div id="detailTags" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;"></div>
+      <p id="detailNote" style="font-size:14px; color:#666; line-height:1.6;"></p>
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button onclick="editItem()" style="flex:1; padding:12px; background:#b8926a; border:none; border-radius:12px; font-size:14px; color:#fff; cursor:pointer;">编辑</button>
+        <button onclick="deleteItem()" style="flex:1; padding:12px; background:#e8e0da; border:none; border-radius:12px; font-size:14px; color:#8a5a44; cursor:pointer;">删除</button>
+        <button onclick="closeDetail()" style="flex:1; padding:12px; background:#eee; border:none; border-radius:12px; font-size:14px; color:#666; cursor:pointer;">关闭</button>
+      </div>
+    </div>
+  </div> 
+ <script>
+    let closet = [];
+    let currentFilter = '全部';
+    let editingId = null;
+    let viewingId = null;
+    let selectedImageData = '';
+
+    // 初始化
+    function init() {
+      loadData();
+      renderFilterBar();
+      renderCloset();
+    }
+
+    // 本地存储
+    function loadData() {
+      try {
+        const saved = localStorage.getItem('myCloset');
+        if (saved) {
+          closet = JSON.parse(saved);
+        }
+      } catch(e) {
+        console.error('读取数据失败', e);
+        closet = [];
+      }
+    }
+    function saveData() {
+      try {
+        localStorage.setItem('myCloset', JSON.stringify(closet));
+      } catch(e) {
+        alert('保存失败：存储空间可能不足，请删除部分图片后重试');
+      }
+    }
+
+    // 筛选栏
+    function renderFilterBar() {
+      const types = ['全部', ...new Set(closet.map(item => item.type).filter(Boolean))];
+      const bar = document.getElementById('filterBar');
+      bar.innerHTML = '';
+      types.forEach(type => {
+        const chip = document.createElement('div');
+        chip.className = 'filter-chip' + (type === currentFilter ? ' active' : '');
+        chip.textContent = type;
+        chip.onclick = () => {
+          currentFilter = type;
+          renderFilterBar();
+          renderCloset();
+        };
+        bar.appendChild(chip);
+      });
+    }
+
+    // 渲染衣柜
+    function renderCloset() {
+      const grid = document.getElementById('closetGrid');
+      const empty = document.getElementById('emptyState');
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      
+      let filtered = closet.filter(item => {
+        if (currentFilter !== '全部' && item.type !== currentFilter) return false;
+        if (search) {
+          const text = (item.title + ' ' + (item.color||'') + ' ' + (item.style||'') + ' ' + (item.note||'') + ' ' + (item.type||'') + ' ' + (item.season||'')).toLowerCase();
+          if (!text.includes(search)) return false;
+        }
+        return true;
+      });
+
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        empty.style.display = 'block';
+        grid.style.display = 'none';
+        return;
+      }
+      empty.style.display = 'none';
+      grid.style.display = 'grid';
+
+      filtered.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.onclick = () => openDetail(item.id);
+        
+        const img = document.createElement('img');
+        img.className = 'card-img';
+        img.src = item.image || 'data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" fill="%23eee"><rect width="300" height="400" fill="%23f0edea"/><text x="150" y="200" text-anchor="middle" font-size="20" fill="%23bbb">无图</text></svg>';
+        img.loading = 'lazy';
+        
+        const info = document.createElement('div');
+        info.className = 'card-info';
+        
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.textContent = item.title;
+        
+        const tags = document.createElement('div');
+        tags.className = 'card-tags';
+        [item.type, item.color, item.season, item.style].filter(Boolean).forEach(t => {
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = t;
+          tags.appendChild(tag);
+        });
+        
+        info.appendChild(title);
+        info.appendChild(tags);
+        card.appendChild(img);
+        card.appendChild(info);
+        grid.appendChild(card);
+      });
+    }
+
+    // 打开添加弹窗
+    function openAddModal() {
+      editingId = null;
+      selectedImageData = '';
+      document.getElementById('modalTitle').textContent = '添加衣服';
+      document.getElementById('titleInput').value = '';
+      document.getElementById('typeInput').value = '';
+      document.getElementById('colorInput').value = '';
+      document.getElementById('styleInput').value = '';
+      document.getElementById('seasonInput').value = '';
+      document.getElementById('noteInput').value = '';
+      document.getElementById('imageInput').value = '';
+      document.getElementById('imagePreview').style.display = 'none';
+      document.getElementById('modalOverlay').style.display = 'block';
+    }
+
+    // 关闭弹窗
+    function closeModal() {
+      document.getElementById('modalOverlay').style.display = 'none';
+    }
+
+    // 处理图片选择
+    function handleImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        alert('图片太大，请选择 5MB 以下的图片');
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        selectedImageData = e.target.result;
+        document.getElementById('previewImg').src = selectedImageData;
+        document.getElementById('imagePreview').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeImage() {
+      selectedImageData = '';
+      document.getElementById('imageInput').value = '';
+      document.getElementById('imagePreview').style.display = 'none';
+    }
+
+    // 保存
+    function saveItem() {
+      const title = document.getElementById('titleInput').value.trim();
+      if (!title) {
+        alert('请填写标题');
+        return;
+      }
+      const item = {
+        id: editingId !== null ? editingId : Date.now(),
+        title: title,
+        type: document.getElementById('typeInput').value,
+        color: document.getElementById('colorInput').value.trim(),
+        season: document.getElementById('seasonInput').value,
+        style: document.getElementById('styleInput').value.trim(),
+        note: document.getElementById('noteInput').value.trim(),
+        image: selectedImageData || (editingId !== null ? closet.find(c => c.id === editingId)?.image || '' : ''),
+        createdAt: editingId !== null ? closet.find(c => c.id === editingId)?.createdAt || Date.now() : Date.now()
+      };
+      
+      if (editingId !== null) {
+        const idx = closet.findIndex(c => c.id === editingId);
+        if (idx > -1) closet[idx] = item;
+      } else {
+        closet.unshift(item);
+      }
+      
+      saveData();
+      closeModal();
+      renderFilterBar();
+      renderCloset();
+    }
+
+    // 打开详情
+    function openDetail(id) {
+      const item = closet.find(c => c.id === id);
+      if (!item) return;
+      viewingId = id;
+      document.getElementById('detailImg').src = item.image || '';
+      document.getElementById('detailImg').style.display = item.image ? 'block' : 'none';
+      document.getElementById('detailTitle').textContent = item.title;
+      const tagsDiv = document.getElementById('detailTags');
+      tagsDiv.innerHTML = '';
+      [item.type, item.color, item.season, item.style].filter(Boolean).forEach(t => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = t;
+        tagsDiv.appendChild(tag);
+      });
+      document.getElementById('detailNote').textContent = item.note || '暂无备注';
+      document.getElementById('detailOverlay').style.display = 'block';
+    }
+
+    function closeDetail() {
+      document.getElementById('detailOverlay').style.display = 'none';
+    }
+
+    function editItem() {
+      const item = closet.find(c => c.id === viewingId);
+      if (!item) return;
+      editingId = viewingId;
+      selectedImageData = item.image || '';
+      document.getElementById('modalTitle').textContent = '编辑衣服';
+      document.getElementById('titleInput').value = item.title;
+      document.getElementById('typeInput').value = item.type;
+      document.getElementById('colorInput').value = item.color || '';
+      document.getElementById('seasonInput').value = item.season;
+      document.getElementById('styleInput').value = item.style || '';
+      document.getElementById('noteInput').value = item.note || '';
+      document.getElementById('imageInput').value = '';
+      if (item.image) {
+        document.getElementById('previewImg').src = item.image;
+        document.getElementById('imagePreview').style.display = 'block';
+      } else {
+        document.getElementById('imagePreview').style.display = 'none';
+      }
+      closeDetail();
+      document.getElementById('modalOverlay').style.display = 'block';
+    }
+
+    function deleteItem() {
+      if (!confirm('确定删除这件衣服吗？')) return;
+      closet = closet.filter(c => c.id !== viewingId);
+      saveData();
+      closeDetail();
+      renderFilterBar();
+      renderCloset();
+    }
+
+    // 启动
+    init();
+  </script>
+</body>
+</html>
